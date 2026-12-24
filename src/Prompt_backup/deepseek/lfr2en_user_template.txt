@@ -1,5 +1,0 @@
-LFR:
-
-{{LFR_SOURCE}}
-
-Explain in English.
