@@ -107,7 +107,9 @@ Ordinary mix does not need #MAP or unary ~ — use binary +.
   Mixer keys go on "+" / "~"; FLOW-pipe keys go on "CHANNEL" so
   channelWidth / RoundedChannel do not collide. RoundedChannel = 0|1
   (numbers only) stamps that assign's FLOW connections as square CHANNEL
-  or rounded. PUMP valveWidthY also sets CONTROL channelWidth into the pump.
+  or rounded. CHANNEL constraints do not leak onto the next mixer stage
+  when that stage omits #CONSTRAIN "CHANNEL" (demo: multi_mixer.lfr).
+  PUMP valveWidthY also sets CONTROL channelWidth into the pump.
   Per-entity key list:
   docs/LFR_TestCases_wiki/Compiler_Directives.md
 
@@ -204,6 +206,46 @@ imported module's declared IO. If the library .lfr is available, copy names
 from its module header.
 
 ------------------------------------------------------------------------
+8b) Library parts, black boxes, trees, MUX, #TERMINAL
+------------------------------------------------------------------------
+Sized black box (DIYcomponent; sides up/right/down/left = terminals 1-4,
+None = unused side; parameters are that one box in um):
+  `import "library/DIYcomponent.lfr"
+  DIYcomponent #(length=8000, width=6000, depth=250) box1(
+      .up(out_net), .right(None), .down(in_net), .left(None));
+
+Component-library part (one component, internal geometry from
+user_components/<Part>.json): import its black-box header, then
+  TapFork tap(.inlet(mid));
+A module whose holes are all inside library parts has no IO:
+  module Cross_DIY_Four_Ports;
+
+Y-tree splitter / multiplexer on a bus assign (statement mode "assign"):
+  #MAP "YTREE" "assign"
+  assign out[0:7] = stream;
+  #MAP "MUX" "assign"
+  assign mid = in[0:3];               // 4-to-1
+  #MAP "MUX" "assign"
+  #CONSTRAIN "assign" rotation = 180
+  assign out[0:3] = mid;              // 1-to-4
+Compile attaches MUX control pads itself; do not declare control IO for them.
+
+Nozzle droplet generator terminals (#TERMINAL, same scope as #MAP):
+  #MAP "NOZZLE DROPLET GENERATOR" "~"
+  #TERMINAL "~" oil_left = oil_l AND oil_right = oil_r
+  #TERMINAL "~" aqueous = aq AND droplets = drops
+  #CONSTRAIN "~" rotation = 90
+  assign drops = ~aq;
+
+Plain junction (no mixer): several assigns driving one flow net
+  assign junction = premixed;
+  assign junction = in_b;
+
+Demos: Microfluidics-Benchmarks/Quick_Test/Functional_Chips/ and
+Quick_Test/Real_Chip/ (Device_2, Device_3, test_device_v4_2MUX_fork2Via,
+Cross_DIY_Four_Ports); docs/LIBRARY_TAP_PARTS.md.
+
+------------------------------------------------------------------------
 9) English phrasing → LFR constructs
 ------------------------------------------------------------------------
 input port / fluid input / input fluid     →  finput
@@ -214,6 +256,9 @@ mix / mixer / merge          →  assign mid = a + b;   (default; no ~ wrap)
 meter / dropletize volume N  →  assign d = in % N;
 control-gated route          →  distribute@(c) begin ... <= ... end
 reuse library module         →  `import "….lfr"  then  Mod u0(.port(net));
+black box / placeholder      →  DIYcomponent #(…) u0(.up(..), …, .left(None));
+splitter tree / multiplexer  →  #MAP "YTREE" | "MUX" "assign" on a bus assign
+mixer on one stream / series →  #MAP "MIXER" "~"  assign y = ~x;
 
 Natural-language “mixer” means the merge/mix operators above, unless the
 English explicitly asks to import a named library module.

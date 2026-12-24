@@ -1,28 +1,124 @@
 Neptune 2026 - MINT Syntax Manual (Quick Reference)
 
 Canonical implementation and examples:
-- Neptune_2026/docs/LFR_MINT_LANGUAGE_MANUAL.md
+- Neptune_2026/docs/LFR_MINT_LANGUAGE_MANUAL.md (section 3)
 - Neptune_2026/docs/MINT_TestCases_wiki/ (GUI References MINT sections)
-- Neptune_2026/pylfr/pymint/
+- Neptune_2026/pylfr/pymint/ (mint.g4 grammar)
 - Neptune_2026/Microfluidics-Benchmarks/MINT_TestCases/
 
+If this summary and the compiler disagree, the compiler is authoritative.
+
+------------------------------------------------------------------------
 1) Top-level structure
+------------------------------------------------------------------------
 DEVICE <name>
 
 LAYER FLOW
-  ...
+  <components>
+  <channels>
 END LAYER
 
 LAYER CONTROL
-  ...
+  <control ports, valves, control channels>
 END LAYER
 
 Notes:
-- LAYER CONTROL is optional.
+- LAYER CONTROL is optional (omit it when there are no valves or MUXes).
 - LAYER INTEGRATION is also supported.
-- DEVICE name should usually match the LFR module name.
+- DEVICE name should usually match the LFR module name / device name.
+- Every statement inside a layer ends with ";".
 
-2) IMPORT / UF-module declarations
+------------------------------------------------------------------------
+2) Components
+------------------------------------------------------------------------
+<ENTITY> <name> [key=value ...] ;
+
+- ENTITY is upper case and may be several words (NOZZLE DROPLET GENERATOR).
+- Names are unique identifiers (port_1, mixer_1, node_1, ...).
+- Parameters are optional; fluigi fills defaults for known primitives.
+
+Terminal numbers (used by CHANNEL endpoints):
+  PORT                       1 (centre hole)
+  NODE                       1 (junction point)
+  VIA                        1
+  MIXER                      1 = in, 2 = out
+  YTREE / TREE               1 = trunk, 2 .. leafs+1 = leaves (in=, out=)
+  MUX                        1 = trunk, 2 .. leafs+1 = leaves,
+                             control terminals from 2+leafs (see section 5)
+  NOZZLE DROPLET GENERATOR   1 = oil right, 2 = droplets out,
+                             3 = oil left, 4 = aqueous in
+  REACTION CHAMBER /
+  DIAMOND REACTION CHAMBER   cardinal 1-4
+  DIYCOMPONENT               up = 1, right = 2, down = 3, left = 4
+  VALVE3D / VALVE            control terminal 1 (on LAYER CONTROL)
+
+Common FLOW components:
+  PORT port_1 portRadius=1000 ;
+  MIXER mixer_1 numberOfBends=1 channelWidth=600 ;
+  NODE node_1 componentSpacing=0 radius=0 ;        (point junction, no keepout)
+  YTREE ytree_1 in=1 out=8 ;
+  MUX mux_1 in=4 out=1 leafs=4 ;
+  NOZZLE DROPLET GENERATOR drop_1 rotation=90 ;
+  DIYCOMPONENT box_1 length=8000 width=6000 depth=250 ;
+  VIA via_1 ;
+
+Sized black box: DIYCOMPONENT is a placeholder footprint; width/length are
+that one component's box (um), not the chip canvas.
+
+Component-library parts: an entity that has a component-library JSON
+(user_components/<Entity>.json) is written like any component, with the
+entity name and parameters you are given (e.g. TAPFORK tap_1 width=9100
+length=16800 ;). Do not expand its internal channels, holes or valves.
+An unknown entity with no library JSON raises UnsupportedComponentGeometry.
+
+------------------------------------------------------------------------
+3) Channels
+------------------------------------------------------------------------
+CHANNEL <name> from <component> <terminal> to <component> <terminal> [params] ;
+
+- The keyword is always CHANNEL (CONNECTION is a legacy alias).
+- Flow channels go in LAYER FLOW; control channels go in LAYER CONTROL.
+- Several channels may end on the same terminal (e.g. two inlets into
+  mixer_1 1, or several branches on node_1 1).
+- Params: channelWidth (default 600), RoundedChannel=1 (rounded) or 0
+  (square), connectionSpacing, length / minChannelLength (>= 1000).
+
+Example:
+CHANNEL channel_1 from port_1 1 to mixer_1 1 channelWidth=600 ;
+CHANNEL channel_2 from mixer_1 2 to port_3 1 ;
+
+------------------------------------------------------------------------
+4) Valves (LAYER CONTROL)
+------------------------------------------------------------------------
+A valve sits on a FLOW channel and is driven by a control port:
+
+LAYER CONTROL
+PORT cport_1 ;
+VALVE3D valve_1 on channel_4 ;
+CHANNEL cchannel_1 from cport_1 1 to valve_1 1 ;
+END LAYER
+
+- One control PORT + one control CHANNEL per independently driven valve.
+- "on <channel>" must name a channel declared in LAYER FLOW.
+
+------------------------------------------------------------------------
+5) Multiplexers (MUX)
+------------------------------------------------------------------------
+MUX mux_1 in=4 out=1 leafs=4 ;      (4-to-1: trunk terminal 1 is the outlet)
+MUX mux_2 in=1 out=4 leafs=4 rotation=180 ;   (1-to-4)
+
+- Flow: terminal 1 = trunk, terminals 2 .. leafs+1 = leaves.
+- Control: ceil(log2(leafs)) stages, exactly two control pads per stage;
+  control terminals are 2+leafs, 3+leafs, ... (a 4-leaf MUX: 6, 7, 8, 9).
+- Each control terminal gets its own control PORT and control CHANNEL in
+  LAYER CONTROL, e.g.
+  PORT mux_1_cp1 ;
+  CHANNEL mux_1_cc1 from mux_1_cp1 1 to mux_1 6 ;
+- BANK is not a MUX (BANK only replicates another entity).
+
+------------------------------------------------------------------------
+6) IMPORT / UF-module declarations
+------------------------------------------------------------------------
 IMPORT TESTMOD
 DEVICE demo
 TESTMOD u0, u1;
@@ -42,9 +138,13 @@ Rules:
   DIYCOMPONENT / BLACK BOX, or component-library <Entity>.json — otherwise
   UnsupportedComponentGeometry (no invented box). TREE-PLACE recomputes
   position; IMPORT does not keep a prior layout.
+- Library parts given as entities do not need IMPORT: declare them as
+  ordinary components inside LAYER FLOW (section 2).
 - Full rules: Neptune_2026/docs/LFR_MINT_LANGUAGE_MANUAL.md §3.1.1
 
-3) Structural generators (BANK / GRID)
+------------------------------------------------------------------------
+7) Structural generators (BANK / GRID)
+------------------------------------------------------------------------
 - BANK declarations and generated banks (... BANK b of N ...) are supported.
 - GRID declarations and generated grids (... GRID g of X,Y ...) are supported.
 - Generated naming:
@@ -52,53 +152,46 @@ Rules:
   - GRID: base_1_1 ... base_X_Y
 - BANK-index channel endpoints (for example from b 2) normalize to generated IDs (b_2).
 
-4) Comments
-- # comment to end of line
+------------------------------------------------------------------------
+8) Comments
+------------------------------------------------------------------------
+- # or // comment to end of line
 
-5) Typical components
-FLOW layer:
-- PORT
-- MIXER
-- NOZZLE DROPLET GENERATOR
-- REACTION CHAMBER / DIAMOND REACTION CHAMBER
-- NODE
-- MICROARRAY
-- BANK / GRID generated component arrays
-
-CONTROL layer:
-- PORT
-- VALVE
-
-Examples:
-MIXER mixer_1 componentSpacing=9000;
-PORT port_1 componentSpacing=9000;
-VALVE valve_0 on channel_7 controlPort=Cport_0 componentSpacing=9000;
-
-6) Connectivity statements
-- CHANNEL ... from ... to ...
-- CONNECTION ... from ... to ...
-
-Examples:
-CHANNEL channel_1 from mixer_1 2 to port_1 1 connectionSpacing=1000;
-CONNECTION c1 from p1 1 to ma1 1;
-
-7) Common parameters
-- componentSpacing
+------------------------------------------------------------------------
+9) Common parameters
+------------------------------------------------------------------------
+- componentSpacing      keepout halo around a component (default 2000 um)
 - connectionSpacing
-- channelWidth
-- portRadius
+- channelWidth          (CHANNEL and MIXER; default 600)
+- RoundedChannel=1|0    (CHANNEL end type; legacy True/False still parses)
+- portRadius            (PORT opening; default 1000)
 - depth                 (etch / extrusion z; prefer over legacy height)
+- numberOfBends, bendSpacing, bendLength (MIXER; defaults 1 / 1400 / 2000)
+- leafSpace, stageSpace, valveWidthX, valveWidthY (MUX / TREE / YTREE)
+- rotation              (degrees, e.g. 90 or 180)
+- edgeBend / edgeBend1 / edgeBend2
+  (MIXER / CURVED MIXER / MIXER3D: port-to-outer-edge of the incomplete
+  first/last bend. Prefer half the attached FLOW channelWidth so the end
+  matches the pipe. Fluigi fills omitted values at compile time.)
 
-8) LFR -> MINT intuition
+Examples:
+MIXER mixer_1 channelWidth=600 edgeBend1=200 edgeBend2=200;
+CHANNEL channel_1 from mixer_1 2 to port_1 1 channelWidth=400;
+
+------------------------------------------------------------------------
+10) LFR -> MINT intuition
+------------------------------------------------------------------------
 - assign out = in1 + in2      maps to mixer + channels (no #MAP)
 - #CONSTRAIN "+" …            sets that mixer's geometry (numberOfBends, …)
 - #CONSTRAIN "CHANNEL" …      FLOW-pipe keys (channelWidth, RoundedChannel=0|1)
 - #MAP "MIXER" "~"            extra unary mixer stage (not needed for +)
-- MIXER defaults              channelWidth=600 bendSpacing=1400
-                              bendLength=2000 numberOfBends=1
-- distribute@(control)         often maps to valves + control channels
-- storage declarations          often map to chambers/traps
+- #MAP "YTREE" / "MUX" "assign"  YTREE / MUX component on a bus assign
+- distribute@(control)        often maps to valves + control channels
+- storage declarations        often map to chambers/traps
 
-9) Useful commands
+------------------------------------------------------------------------
+11) Useful commands
+------------------------------------------------------------------------
 poetry run fluigi compile_mint -o <out_dir> <design.mint>
 poetry run fluigi compile_lfr  -o <out_dir> <design.lfr>
+poetry run fluigi synthesizeFromMINT -o <out_dir> <design.mint>

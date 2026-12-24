@@ -46,6 +46,7 @@ Per provider folder (or inside the `.md` pack for Qwen/DeepSeek):
 
 - `en2lfr_system.txt` — **required** (instructions)
 - `lfr2en_system.txt` — optional (explain LFR back to English)
+- `en2mint_system.txt` — optional (English → MINT netlist instead of LFR; use it in a separate chat)
 
 Shared reference files (help quality, not required):
 
@@ -66,7 +67,7 @@ Then chat normally — **your message is the requirement**.
 
 ## Files you can ignore
 
-- `en2lfr_user_template.txt` / `lfr2en_user_template.txt` — example phrasing only
+- `en2lfr_user_template.txt` / `en2mint_user_template.txt` / `lfr2en_user_template.txt` — example phrasing only
 - `manifest.json` — for developers integrating APIs (env var names, default model)
 - `MAINTENANCE.md` — for Neptune maintainers
 

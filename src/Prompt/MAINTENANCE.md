@@ -36,8 +36,10 @@ For all `*/en2lfr_system.txt` files, keep these invariant blocks semantically co
    - backtick-import + named `.port(net)` maps when reusing modules;
      import line is only `` `import "<path>.lfr" `` (no `from`, no module name);
      reject `import Name from "…"` and `` `import Name from "…" ``.
-   - ordinary mix uses binary `+` only; do not default to `~(a+b)` /
-     `#MAP "MIXER" "~"` unless English asks for a named technology / unary process.
+   - ordinary mix uses binary `+` only; do not default to `~(a+b)`.
+     `#MAP "MIXER" "~"` is for a mixer on a single stream (series stages) or a named technology.
+   - library parts: DIYcomponent sides up/right/down/left with `None`; other parts as one
+     imported component; `#MAP "YTREE"|"MUX" "assign"` on bus assigns; `#TERMINAL` for the nozzle.
 5. Benchmark-aligned generation rules:
    - preserve interface counts and widths,
    - drive all outputs,
@@ -45,6 +47,13 @@ For all `*/en2lfr_system.txt` files, keep these invariant blocks semantically co
    - keep N-bit routing case coverage consistent,
    - prefer explicit intermediate flow nodes.
 6. Final self-check before responding.
+
+For all `*/en2mint_system.txt` files (English -> MINT, added 2026-12-23):
+- One fenced MINT-only output; DEVICE / LAYER FLOW / optional LAYER CONTROL / END LAYER.
+- `CHANNEL name from comp term to comp term ;` only; terminal numbers as in `MINT_SYNTAX_MANUAL.txt`.
+- Library parts as one component with the given entity / params / terminals; no IMPORT for them.
+- Valves: control PORT + VALVE3D on <flow channel> + control CHANNEL; MUX control terminals from 2+leafs.
+- Keep the provider note identical to that provider's en2lfr_system.txt.
 
 For all `*/lfr2en_system.txt` files:
 - Do not invent ports/signals/behavior.
@@ -61,10 +70,10 @@ Upload-and-use workflow (all providers):
 1. Edit one provider first (usually `openai/en2lfr_system.txt`) as reference.
 2. Propagate invariant rule updates to the other four providers.
 3. Keep provider-specific notes intact.
-4. **In the same edit pass**, keep these three locations aligned (source of truth: `Neptune_2026/Prompt/`):
+4. **In the same edit pass**, keep these two locations aligned (source of truth: `Neptune_2026/Prompt/`):
    - `Neptune_2026/Prompt/`
    - `NeptuneGUI_2026/src/Prompt/`
-   - `Quick_Examples/prompt_test/prompt_packages/` exported packs (`.zip` for Claude/GPT/Gemini, `.md` for Qwen/DeepSeek)
+   (The old `Quick_Examples/prompt_test/prompt_packages/` exports were removed on 2026-08-17. LLM tests now live in `Microfluidics-Benchmarks/LLM_Assistance_Test/`.)
 5. Smoke-test with at least these cases:
    - fan-out from one storage to multiple outputs,
    - N-bit demux routing with case branches,
@@ -84,6 +93,8 @@ Upload-and-use workflow (all providers):
 - `Prompt/<provider>/manifest.json`: key env var, base URL, default model.
 - `Prompt/<provider>/en2lfr_system.txt`: English spec -> LFR generation rules.
 - `Prompt/<provider>/en2lfr_user_template.txt`: optional example user message (not a form).
+- `Prompt/<provider>/en2mint_system.txt`: English spec -> MINT generation rules.
+- `Prompt/<provider>/en2mint_user_template.txt`: optional example user message (not a form).
 - `Prompt/<provider>/lfr2en_system.txt`: LFR -> English explanation rules.
 - `Prompt/<provider>/lfr2en_user_template.txt`: optional example (paste LFR in chat).
 - `Prompt/<provider>/README.txt`: short provider setup note for GUI exports.
@@ -105,7 +116,7 @@ When Neptune docs or compiler behavior changes, update prompt package in the sam
 3. `Prompt/LFR_SYNTAX_MANUAL.txt` and `Prompt/MINT_SYNTAX_MANUAL.txt` (distill References/V2 for LLM packs)
 4. Shared **LFR syntax norms** block in all five `*/en2lfr_system.txt` files
 5. `Prompt/DEVELOPER_ENTRY_POINTS.txt` (wiki paths and entry points)
-6. Keep `Neptune_2026/Prompt/`, `NeptuneGUI_2026/src/Prompt/`, and `Quick_Examples/prompt_test/prompt_packages/` aligned in the same edit pass
+6. Keep `Neptune_2026/Prompt/` and `NeptuneGUI_2026/src/Prompt/` aligned in the same edit pass
 
 ## Versioning notes
 - Treat benchmark-aligned blocks as "shared contract".

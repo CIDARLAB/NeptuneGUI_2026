@@ -13,8 +13,10 @@ Five provider folders (`openai`, `anthropic`, `google_gemini`, `alibaba_qwen`, `
 |------|---------|
 | `en2lfr_system.txt` | **Required** — paste into system / custom instructions |
 | `lfr2en_system.txt` | Optional — explain LFR back to English |
+| `en2mint_system.txt` | Optional — English → MINT netlist (use instead of `en2lfr_system.txt`, separate chat) |
 | `en2lfr_user_template.txt` | **Example only** — do not edit to use the package |
 | `lfr2en_user_template.txt` | **Example only** — do not edit to use the package |
+| `en2mint_user_template.txt` | **Example only** — do not edit to use the package |
 | `README.txt` | Short setup reminder for that provider |
 | `manifest.json` | For developers (env var names, default model) |
 

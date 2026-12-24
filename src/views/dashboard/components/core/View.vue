@@ -160,6 +160,8 @@
     'en2lfr_user_template.txt',
     'lfr2en_system.txt',
     'lfr2en_user_template.txt',
+    'en2mint_system.txt',
+    'en2mint_user_template.txt',
     'README.txt',
   ]
 
@@ -296,9 +298,11 @@
         const required = [
           ['en2lfr_system.txt', 'System instructions — English → LFR (paste into system / custom instructions)'],
           ['lfr2en_system.txt', 'System instructions — LFR → English (optional)'],
+          ['en2mint_system.txt', 'System instructions — English → MINT (optional; use in a separate chat)'],
           ['README.txt', 'Provider setup note'],
           ['en2lfr_user_template.txt', 'Optional example only — English → LFR (do not edit to use the package)'],
           ['lfr2en_user_template.txt', 'Optional example only — LFR → English (do not edit to use the package)'],
+          ['en2mint_user_template.txt', 'Optional example only — English → MINT (do not edit to use the package)'],
         ]
         const optional = [
           ['LFR_SYNTAX_MANUAL.txt', 'LFR syntax manual'],

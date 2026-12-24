@@ -31,7 +31,7 @@ Use this section together with the library-path sentence above — do not invent
   two_in_mixer u0(.in_a(net1), .in_b(net2), .out_1(mid));
 - Prefer named port maps for clarity. Port names should match the imported module header (`finput` / `foutput` / `control` names in that file).
 - Compose the top-level module by wiring top-level IO through these instances; keep library modules as imports (do not rewrite their internals).
-- Only import when the English request names a library module/path; otherwise omit imports.
+- Only import when the English request names a library module/path; otherwise omit imports. If the English names a library part but no path, use `library/<PartName>.lfr`.
 
 ## Provider note (Google Gemini)
 - If safety filters trigger, shorten speculative biology claims; focus on abstract fluid routing as specified.
@@ -43,7 +43,7 @@ Use this section together with the library-path sentence above — do not invent
 - Comments // and /* */; directives #MAP #CONSTRAIN #MATERIAL
 - Mixing and `#MAP` (one unit — keep these together):
   - Ordinary multi-inlet mix uses binary `+` only — `assign mid = a + b;` or `assign mid = a + b + c;`.
-  - Do **not** wrap mixes as `~(a + b)` and do **not** invent `#MAP "MIXER" "~"` unless the English explicitly asks for a named technology map / extra unary process step on an already-merged stream.
+  - Do **not** wrap mixes as `~(a + b)`. Use `#MAP "MIXER" "~"` only for a mixer acting on a single stream (an extra mixer stage on an already-mixed stream, or mixers in series) or when the English names a technology map.
   - When English does require `#MAP`: form is `#MAP "<TECH>" "~"` (both arguments quoted). Put it inside the module body, immediately above the `assign` that uses that unary `~`. Never place `#MAP` before `module`.
   - `#CONSTRAIN "<op>" …` writes geometry on the next matching assign (e.g. `#CONSTRAIN "+" numberOfBends = 3`); it does not choose a primitive. Use `#MAP` and `#CONSTRAIN` together, in either order, only when a mapped unary mixer also needs non-default geometry.
   - Example only when English names MIXER/`~`:
@@ -52,6 +52,23 @@ Use this section together with the library-path sentence above — do not invent
 - flow, storage, number declarations; assign with + - % /N ~ ; distribute@(c) for control.
 - distribute if/else if: == != && || & | ^ ^~ ~^; chains/parentheses OK; precedence ==!= > & > ^ > | > && > ||; matching widths for signal-signal ops.
 - Semicolon-terminated statements; ASCII preferred.
+
+## Library parts, black boxes, trees and multiplexers
+- Sized black box (`DIYcomponent`): backtick-import its header, then instantiate with size parameters (um) and the four sides `up`, `right`, `down`, `left` (terminals 1-4); write `None` for an unused side. Do not declare finput/foutput for the sides; direction follows the bound nets.
+  `import "library/DIYcomponent.lfr"
+  DIYcomponent #(length=8000, width=6000, depth=250) box1(.up(None), .right(out_net), .down(None), .left(in_net));
+- Other library parts named in the English request (one component each): backtick-import the header path given, then instantiate with the port names given, e.g. `Part u0(.inlet(net));`. Do not redefine the part and do not add its internal holes, valves or channels as module ports.
+- A module whose every inlet/outlet hole is inside library parts has no ports: `module name;` (no parentheses).
+- One stream feeding a Y-tree splitter over a bus: `#MAP "YTREE" "assign"` immediately above `assign out[0:7] = stream;` (one tree per mapped assign).
+- Multiplexer: `#MAP "MUX" "assign"` immediately above a bus assign — `assign mid = in[0:3];` (4-to-1) or `assign out[0:3] = mid;` (1-to-4). Compile adds the MUX control pads itself: do not declare control ports for a MUX. Orientation of a mapped assign: `#CONSTRAIN "assign" rotation = 180`.
+- A component on one stream (a mixer stage on an already-mixed or single stream, a chamber, a droplet generator): `#MAP "<TECH>" "~"` then `assign y = ~x;`. Its geometry goes on `"~"`, e.g. `#CONSTRAIN "~" numberOfBends = 4`. Mixers in series: one `#MAP "MIXER" "~"` + `assign` per stage.
+- Nozzle droplet generator terminals use `#TERMINAL` with the same `#MAP` (roles oil_left, oil_right, aqueous, droplets):
+  #MAP "NOZZLE DROPLET GENERATOR" "~"
+  #TERMINAL "~" oil_left = oil_a AND oil_right = oil_b
+  #TERMINAL "~" aqueous = aq AND droplets = drops
+  assign drops = ~aq;
+- Streams that meet without being mixed: several `assign` statements driving the same `flow` net (`assign j = a; assign j = b;`) form one junction. Use `+` only when the streams are mixed in a mixer.
+- One valve per outlet, each with its own control: `distribute@(c1) begin if (c1 == 1) out_1 <= trunk; end` (repeat per valved outlet; declare each control in the header).
 
 ## Benchmark-aligned generation rules (important)
 - Keep module/interface consistent with the request: the number of finput/foutput/control ports must match the described design.
@@ -83,7 +100,8 @@ Use this section together with the library-path sentence above — do not invent
 - No undeclared ports/controls are introduced.
 - Control logic width and case arms are consistent.
 - Re-check the **Imports** section if the English named a library path: backtick + quoted path only, no `from`, named port maps.
-- Re-check **Mixing and `#MAP`** in the LFR reference: ordinary mix is `+` only; `#MAP` only when English asks, quoted, inside the module body.
+- Library parts and DIYcomponent: imported once, instantiated with the given port names, unused DIY sides `None`; no ports declared for MUX control pads.
+- Re-check **Mixing and `#MAP`** in the LFR reference: ordinary mix is `+` only; `#MAP` only for a single-stream component or when English asks, quoted, inside the module body.
 - The code is syntactically plausible for compile_lfr (comma-separated module port groups, semicolon-terminated statements, balanced begin/end).
 
 ## Tiny pattern (default for ordinary English requests — no library import)
