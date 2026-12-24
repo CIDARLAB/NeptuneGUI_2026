@@ -43,8 +43,8 @@
 
 <script>
   import { marked } from 'marked'
-  /* Bundled at compile time — avoids dev-server SPA fallback serving index.html for /prompt/USER_GUIDE.md */
-  import guideMarkdownRaw from '!!raw-loader!../../Prompt/USER_GUIDE.md'
+  /* Bundled at compile time — avoids dev-server SPA fallback serving index.html for /prompt/README.md */
+  import guideMarkdownRaw from '!!raw-loader!../../Prompt/README.md'
 
   export default {
     name: 'PromptStepsPage',
@@ -73,7 +73,7 @@
         try {
           const md = this.guideMarkdownString()
           if (!md || !String(md).trim()) {
-            throw new Error('USER_GUIDE.md is empty.')
+            throw new Error('Prompt/README.md is empty.')
           }
           this.html = marked.parse(String(md))
         } catch (e) {

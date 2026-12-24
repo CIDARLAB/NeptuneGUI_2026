@@ -16,17 +16,17 @@ This section summarizes the **bring-your-own-key** path from **English descripti
 
 - **If your deployment includes** “API / model settings” (names vary): choose provider → paste key → save; use **test connection** if offered.
 - **If your deployment includes** a dedicated **English → LFR** screen: describe the design in English, pick a model if available, run **Generate LFR**, then review compile results and iterate.
-- **This open-source NeptuneGUI_2026** focuses on the **Editor**, workspace files, and compile integration with Neptune_2026 (see **[RUN_LFR.md](./RUN_LFR.md)**). It **does not require** in-app cloud API key fields to be present. For LLM-assisted authoring, use the **Editor** sidebar **“LLM prompts”**: **export** the prompt package (`.zip` for Claude/GPT/Gemini, **`.md` for Qwen/DeepSeek** — those chats do not accept zip), use it with your provider’s chat or API, then paste LFR back into the Editor.
+- **This open-source NeptuneGUI_2026** focuses on the **Editor**, workspace files, and compile integration with Neptune_2026 (see **[RUN_LFR.md](./RUN_LFR.md)**). It **does not require** in-app cloud API key fields to be present. For LLM-assisted authoring, use the **Editor** sidebar **“LLM prompts”**: **export** the prompt package (one `.zip` per provider), use it with your provider’s chat or API, then paste LFR back into the Editor.
 
 ### In this GUI today
 
 | Step | What to do |
 |------|------------|
-| 1. Export | **Editor** → sidebar **LLM prompts** → choose model → **Export prompt package**. Claude/GPT/Gemini → **`.zip`**; **Qwen/DeepSeek → `.md`** (not zip). |
-| 2. Setup (once) | Paste **`en2lfr_system`** (or the English→LFR section of the `.md` pack) into that LLM’s system / custom instructions (see **`START_HERE.md`**). Do **not** edit template files. |
+| 1. Export | **Editor** → sidebar **LLM prompts** → choose model → **Export prompt package** (`Neptune_prompt_<provider>.zip`: `en2lfr.txt`, `en2mint.txt`, `lfr2en.txt`, `README.txt`). |
+| 2. Load | In a new chat, upload the zip, or upload or paste **`en2lfr.txt`** (LFR) / **`en2mint.txt`** (MINT). |
 | 3. Chat | Open your provider chat (**Open … chat** button) and describe your device in **plain English** in the message. |
 | 4. Paste LFR | Copy the ` ```lfr ` block into **Editor**, set **Script language** to **LFR**, **Save** / **Compile** per **[RUN_LFR.md](./RUN_LFR.md)**. |
-| Guide | In-app **`/prompt/steps`** renders **[src/Prompt/USER_GUIDE.md](./src/Prompt/USER_GUIDE.md)**. Short English version of `ignore/prompt中文版.md`: **[docs/WRITE_LFR_WITH_PROMPT_PACKAGE.md](./docs/WRITE_LFR_WITH_PROMPT_PACKAGE.md)**. |
+| Guide | In-app **`/prompt/steps`** renders **[src/Prompt/README.md](./src/Prompt/README.md)** (mirror of `Neptune_2026/Prompt/`, which is the source of truth). |
 | Workspace backup | **Dashboard** → **Export workspaces** / **Import workspaces** (.zip). Same ZIP from sidebar **Export** or export-on-exit (guest). Layout: `index.json`, `jobs.json`, `component_table.json` / `component_library.json`, then `workspace_<id>_<Name>/{metadata.json, LFR/, MINT/, JSON/, log/, evaluation/}`. |
 
 ### Neptune screens (sidebar)

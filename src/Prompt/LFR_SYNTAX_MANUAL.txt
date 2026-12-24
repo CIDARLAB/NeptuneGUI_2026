@@ -1,0 +1,273 @@
+Neptune 2026 — LFR Syntax Manual (Quick Reference)
+
+Aligned with Neptune GUI References and:
+  docs/LFR_READABLE_SYNTAX_SPEC_V2.md
+  docs/LFR_TestCases_wiki/ (Module Breakdown, Fluidic Operations,
+  Distribution Blocks, Imports and Module Reuse, Compiler Directives)
+Normative implementation: pylfr/lfrX.g4, pylfr/lfr/preprocessor.py
+
+If this summary and the compiler disagree, the compiler is authoritative.
+
+------------------------------------------------------------------------
+1) Module form
+------------------------------------------------------------------------
+module <module_name>(<io_block>);
+  <declarations and statements>
+endmodule
+
+Recommended convention: one module per .lfr file; module name equals file stem.
+
+------------------------------------------------------------------------
+2) IO (module header)
+------------------------------------------------------------------------
+Port kinds:
+  finput    fluid inputs
+  foutput   fluid outputs
+  control   control signals
+
+Example:
+module mux2(
+    finput a, b,
+    control sel,
+    foutput y
+);
+
+Module port list (header rules):
+- Separate port *groups* with commas inside module (...).
+- Do not put semicolons between finput / foutput / control inside the header.
+  Invalid: module bad(finput B, C; foutput A;);
+
+Vectors:
+  finput [0:15] inputs
+  control [0:3] route
+
+------------------------------------------------------------------------
+3) Declarations
+------------------------------------------------------------------------
+flow ...;       intermediate fluid nets
+storage ...;    storage-like state nodes
+number id = value, ...;
+signal ...;
+pump ...;
+
+Examples:
+flow a_to_mix, mix_out;
+storage stage_1;
+number ratio = 2, gain = 10;
+
+------------------------------------------------------------------------
+4) assign and fluidic operators
+------------------------------------------------------------------------
+assign <lhs> = <expression>;
+
+Common operators (see Fluidic Operations wiki):
+  +     merge / mix streams
+  -     branch / waste-style relation
+  %     metering / dropletize with a target-volume parameter
+  /N    equal split (often with brace LHS)
+  ~     unary mapped primitive / process step (optional #MAP), NOT default mix
+
+Mixing default (prefer this):
+  assign mid = a + b;
+  assign mid = a + b + c;
+
+Do NOT wrap ordinary mixes as ~(a + b) / #MAP "MIXER" "~" unless English
+explicitly asks for a named technology map or an extra unary process on an
+already-merged stream. Unary ~ is for process steps on one stream (e.g.
+chamber/incubate/DIY/#MAP), not for replacing binary +.
+
+#MAP (same unit as mix / unary ~ — both arguments quoted):
+  #MAP "<TECHNOLOGY STRING>" "<operator-or-mode>"
+  #MAP "MIXER" "~"
+  assign stage2 = ~stage1;
+  #MAP "PUMP" "~"
+  assign driven = ~in;
+  #MAP "VIA" "storage"
+  storage via0;
+  #MAP "CHAMBER" "~"
+  #MAP "NOZZLE DROPLET GENERATOR" "%"
+
+#MAP placement (critical; only when English requires #MAP):
+- Put `#MAP "MIXER" "~"` inside the module body, immediately above the
+  `assign` that uses `~`.
+- Never place `#MAP` before `module` (invalid: file-top `#MAP` then
+  `module ...`).
+Ordinary mix does not need #MAP or unary ~ — use binary +.
+
+#CONSTRAIN (geometry / physical specs — does NOT choose a primitive):
+  #CONSTRAIN "<operator>" <constraint>
+  #CONSTRAIN "+" numberOfBends = 3
+  #CONSTRAIN "+" channelWidth = 400
+  #CONSTRAIN "CHANNEL" RoundedChannel = 0
+  assign out = a + b;
+  #MAP "PUMP" "~"
+  #CONSTRAIN "~" valveWidthY = 800
+  assign driven = ~in;
+  Same operator stacks until the next assign (or AND on one line).
+  Mixer keys go on "+" / "~"; FLOW-pipe keys go on "CHANNEL" so
+  channelWidth / RoundedChannel do not collide. RoundedChannel = 0|1
+  (numbers only) stamps that assign's FLOW connections as square CHANNEL
+  or rounded. CHANNEL constraints do not leak onto the next mixer stage
+  when that stage omits #CONSTRAIN "CHANNEL" (demo: multi_mixer.lfr).
+  PUMP valveWidthY also sets CONTROL channelWidth into the pump.
+  Per-entity key list:
+  docs/LFR_TestCases_wiki/Compiler_Directives.md
+
+Equal split:
+  assign {a, b} = stream / 2;
+  assign a = stream / 2; assign b = stream / 2;
+
+Kept vs discard / side-branch (common pattern):
+  assign discard = parent / 2;
+  assign kept = parent - discard;
+
+% metering (important):
+  assign droplets = aqueous % 100;
+means: meter/sample aqueous into droplets using 100 as the *target volume
+parameter*. It is NOT "make 100 droplets" and NOT arithmetic mod.
+The number is unitless in source; attach physical units with #CONSTRAIN when needed.
+Relative size still matters (% 200 asks for a larger target than % 100).
+
+Use the assign keyword for connections. Prefer Neptune port kinds
+(finput / foutput / control) and flow declarations for intermediates.
+
+------------------------------------------------------------------------
+5) distribute blocks (control-sensitive routing)
+------------------------------------------------------------------------
+Use distribute@(control_signals) with <= inside branches:
+
+distribute@(sel)
+begin
+  if (sel == 1'b0) out <= a;
+  else out <= b;
+end
+
+case form:
+distribute@(route)
+begin
+  case(route)
+    2'b00: y <= in0;
+    2'b01: y <= in1;
+    default: y <= in0;
+  endcase
+end
+
+Condition operators currently supported:
+  == != && || & | ^ ^~ ~^
+Chaining and parentheses are supported.
+Precedence (high to low): == !=, then &, then ^/^~/~^, then |, then &&, then ||.
+Signal-vs-signal ops with == != & | ^ ^~ ~^ require matching widths.
+
+Use = in normal assign; use <= inside distribute branches.
+Prefer distribute@(…) for control-gated fluid routing rather than C-style ternary.
+
+------------------------------------------------------------------------
+6) Directives
+------------------------------------------------------------------------
+#MAP          (form and placement: see section 4, next to mix / unary ~)
+#CONSTRAIN    (geometry on the next matching assign; see section 4)
+#MATERIAL
+
+Use #MAP / unary ~ only when English names a concrete technology or an
+extra unary process step on one stream. Do not invent file-top #MAP.
+Use #CONSTRAIN when English names mixer bends / channelWidth / etc.
+#MAP and #CONSTRAIN may appear together, in either order, only when a
+mapped unary mixer also needs non-default geometry.
+
+------------------------------------------------------------------------
+7) Comments
+------------------------------------------------------------------------
+// line comment
+/* block comment */
+
+------------------------------------------------------------------------
+8) Imports and module reuse (Neptune 2026)
+------------------------------------------------------------------------
+Backtick import (one quoted .lfr path per line):
+  `import "Valve.lfr"
+  `import "library/Valve.lfr"
+  `import "/abs/path/Valve.lfr"
+
+Rules:
+- path must end with .lfr
+- transitive imports are followed
+- circular imports are rejected
+- import line carries only the path — never `from` and never a module name
+- Wrong (common LLM invent): import Name from "library/Name.lfr";
+  or backtick-import Name from "library/Name.lfr";
+- Correct shape: backtick-import "library/Name.lfr" then instantiate Name ...
+
+Instantiation (ordered or named ports):
+  Child u0(a, b, y);
+  Child u1(.in0(a), .in1(b), .out(y));
+
+Named port maps are preferred for clarity. Port names should match the
+imported module's declared IO. If the library .lfr is available, copy names
+from its module header.
+
+------------------------------------------------------------------------
+8b) Library parts, black boxes, trees, MUX, #TERMINAL
+------------------------------------------------------------------------
+Sized black box (DIYcomponent; sides up/right/down/left = terminals 1-4,
+None = unused side; parameters are that one box in um):
+  `import "library/DIYcomponent.lfr"
+  DIYcomponent #(length=8000, width=6000, depth=250) box1(
+      .up(out_net), .right(None), .down(in_net), .left(None));
+
+Component-library part (one component, internal geometry from
+user_components/<Part>.json): import its black-box header, then
+  TapFork tap(.inlet(mid));
+A module whose holes are all inside library parts has no IO:
+  module Cross_DIY_Four_Ports;
+
+Y-tree splitter / multiplexer on a bus assign (statement mode "assign"):
+  #MAP "YTREE" "assign"
+  assign out[0:7] = stream;
+  #MAP "MUX" "assign"
+  assign mid = in[0:3];               // 4-to-1
+  #MAP "MUX" "assign"
+  #CONSTRAIN "assign" rotation = 180
+  assign out[0:3] = mid;              // 1-to-4
+Compile attaches MUX control pads itself; do not declare control IO for them.
+
+Nozzle droplet generator terminals (#TERMINAL, same scope as #MAP):
+  #MAP "NOZZLE DROPLET GENERATOR" "~"
+  #TERMINAL "~" oil_left = oil_l AND oil_right = oil_r
+  #TERMINAL "~" aqueous = aq AND droplets = drops
+  #CONSTRAIN "~" rotation = 90
+  assign drops = ~aq;
+
+Plain junction (no mixer): several assigns driving one flow net
+  assign junction = premixed;
+  assign junction = in_b;
+
+Demos: Microfluidics-Benchmarks/Quick_Test/Functional_Chips/ and
+Quick_Test/Real_Chip/ (Device_2, Device_3, test_device_v4_2MUX_fork2Via,
+Cross_DIY_Four_Ports); docs/LIBRARY_TAP_PARTS.md.
+
+------------------------------------------------------------------------
+9) English phrasing → LFR constructs
+------------------------------------------------------------------------
+input port / fluid input / input fluid     →  finput
+output port / fluid output / output fluid →  foutput
+(Header keywords are the single tokens finput / foutput — not "input fluid".)
+control / select             →  control
+mix / mixer / merge          →  assign mid = a + b;   (default; no ~ wrap)
+meter / dropletize volume N  →  assign d = in % N;
+control-gated route          →  distribute@(c) begin ... <= ... end
+reuse library module         →  `import "….lfr"  then  Mod u0(.port(net));
+black box / placeholder      →  DIYcomponent #(…) u0(.up(..), …, .left(None));
+splitter tree / multiplexer  →  #MAP "YTREE" | "MUX" "assign" on a bus assign
+mixer on one stream / series →  #MAP "MIXER" "~"  assign y = ~x;
+
+Natural-language “mixer” means the merge/mix operators above, unless the
+English explicitly asks to import a named library module.
+
+------------------------------------------------------------------------
+10) Practical authoring guidance
+------------------------------------------------------------------------
+- Keep source ASCII when possible.
+- Drive every declared foutput.
+- Prefer explicit intermediate flow nodes for multi-stage pipelines.
+- For route-selection, prefer full case coverage of control states.
+- Match module name and IO counts to the English specification.

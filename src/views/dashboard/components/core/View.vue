@@ -20,12 +20,12 @@
               </div>
               <div class="agent-panel-subtitle">
                 <span class="agent-panel-subtitle-text">
-                  Download the prompt pack, paste
-                  <code>en2lfr_system.txt</code>
-                  (or the System section in the
-                  <code>.md</code>
-                  pack) into your LLM once, describe your device in chat, then paste the generated
-                  <span class="agent-panel-keep-together">LFR</span>
+                  Download the prompt package for your LLM, give it
+                  <code>en2lfr.txt</code>
+                  (or
+                  <code>en2mint.txt</code>)
+                  in a new chat with your device description, then paste the generated
+                  <span class="agent-panel-keep-together">code</span>
                   into the
                   <span class="agent-panel-keep-together">Editor</span>.
                 </span>
@@ -48,44 +48,25 @@
                 :menu-props="{ contentClass: 'agent-panel-model-select-menu' }"
               />
 
-              <v-alert
-                v-if="usesMarkdownExport"
-                dense
-                outlined
-                type="info"
-                class="agent-panel-format-alert mb-3"
-              >
-                <strong>{{ selectedModel.label }}</strong>
-                does not accept
-                <code>.zip</code>
-                uploads. Neptune exports this prompt package as a single
-                <strong>.md</strong>
-                file instead.
-              </v-alert>
-
               <ol class="agent-panel-steps mb-3 pl-0">
                 <li>
                   <strong>Export</strong>
-                  the prompt package as
-                  <strong>{{ exportFormatLabel }}</strong>
-                  for your model
-                  <template v-if="usesMarkdownExport">
-                    (one Markdown file you can upload or open and copy from).
-                  </template>
-                  <template v-else>
-                    (includes
-                    <code>START_HERE.md</code>).
-                  </template>
+                  the prompt package (.zip) for your model. It holds
+                  <code>en2lfr.txt</code>,
+                  <code>en2mint.txt</code>,
+                  <code>lfr2en.txt</code>
+                  and a short
+                  <code>README.txt</code>.
                 </li>
                 <li>
-                  <strong>One-time setup:</strong>
-                  paste
-                  <code>en2lfr_system</code>
-                  into that LLM’s system / custom instructions. No need to edit template files.
+                  <strong>New chat:</strong>
+                  upload the zip, or upload or paste the one
+                  <code>.txt</code>
+                  for your task.
                 </li>
                 <li>
-                  <strong>Chat:</strong>
-                  write your design requirement in plain English in the message.
+                  <strong>Same message:</strong>
+                  describe your device in plain English and end with "Write LFR code for this device."
                 </li>
                 <li>
                   <strong>Paste</strong>
@@ -152,35 +133,14 @@
 </template>
 
 <script>
-  import JSZip from 'jszip'
-
-  const PROMPT_FILE_NAMES = [
-    'manifest.json',
-    'en2lfr_system.txt',
-    'en2lfr_user_template.txt',
-    'lfr2en_system.txt',
-    'lfr2en_user_template.txt',
-    'en2mint_system.txt',
-    'en2mint_user_template.txt',
-    'README.txt',
-  ]
-
-  const SUPPORT_DOC_FILE_NAMES = [
-    'LFR_SYNTAX_MANUAL.txt',
-    'MINT_SYNTAX_MANUAL.txt',
-    'DEVELOPER_ENTRY_POINTS.txt',
-    'START_HERE.md',
-  ]
-
-  /* Alphabetical by label.
-   * exportFormat: 'zip' for providers that accept archives;
-   * 'md' for Qwen/DeepSeek (chat UIs do not support .zip uploads). */
+  /* Prompt packages are prebuilt zips in src/Prompt/packages/
+   * (Neptune_2026/Prompt/build_packages.py), copied to /prompt/packages/ at build time. */
   const LLM_MODELS = [
-    { id: 'claude', label: 'Claude', folder: 'anthropic', agentUrl: 'https://claude.ai/', exportFormat: 'zip' },
-    { id: 'deepseek', label: 'DeepSeek', folder: 'deepseek', agentUrl: 'https://chat.deepseek.com/', exportFormat: 'md' },
-    { id: 'gemini', label: 'Gemini', folder: 'google_gemini', agentUrl: 'https://gemini.google.com/', exportFormat: 'zip' },
-    { id: 'gpt', label: 'GPT', folder: 'openai', agentUrl: 'https://chatgpt.com/', exportFormat: 'zip' },
-    { id: 'qwen', label: 'Qwen', folder: 'alibaba_qwen', agentUrl: 'https://chat.qwen.ai/', exportFormat: 'md' },
+    { id: 'claude', label: 'Claude', folder: 'anthropic', agentUrl: 'https://claude.ai/' },
+    { id: 'deepseek', label: 'DeepSeek', folder: 'deepseek', agentUrl: 'https://chat.deepseek.com/' },
+    { id: 'gemini', label: 'Gemini', folder: 'google_gemini', agentUrl: 'https://gemini.google.com/' },
+    { id: 'gpt', label: 'GPT', folder: 'openai', agentUrl: 'https://chatgpt.com/' },
+    { id: 'qwen', label: 'Qwen', folder: 'alibaba_qwen', agentUrl: 'https://chat.qwen.ai/' },
   ]
 
   export default {
@@ -202,171 +162,44 @@
       chatVisible () {
         return this.$route && this.$route.name === 'Editor'
       },
-      usesMarkdownExport () {
-        return this.selectedModel && this.selectedModel.exportFormat === 'md'
-      },
-      exportFormatLabel () {
-        return this.usesMarkdownExport ? '.md' : '.zip'
-      },
       exportButtonLabel () {
-        if (this.packDownloading) {
-          return this.usesMarkdownExport ? 'Preparing Markdown…' : 'Preparing zip…'
-        }
-        return this.usesMarkdownExport
-          ? 'Export prompt package (.md)'
-          : 'Export prompt package (.zip)'
+        return this.packDownloading ? 'Preparing download…' : 'Export prompt package (.zip)'
       },
     },
 
     methods: {
-      promptBasePath () {
+      packageName () {
+        return `Neptune_prompt_${this.selectedModel.folder}.zip`
+      },
+      packageUrl () {
         const base = (process.env.BASE_URL || '/').replace(/\/?$/, '/')
-        return `${base}prompt`
-      },
-      async fetchText (url) {
-        const res = await fetch(url)
-        if (!res.ok) return null
-        return res.text()
-      },
-      async fetchGuideForZip (root) {
-        const guideCandidates = ['USER_GUIDE.md', 'Steps.md']
-        for (const name of guideCandidates) {
-          const text = await this.fetchText(`${root}/${name}`)
-          if (text != null) {
-            return { name: 'USER_GUIDE.md', text }
-          }
-        }
-        return null
-      },
-      downloadBlob (blob, filename) {
-        const objectUrl = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = objectUrl
-        a.download = filename
-        a.rel = 'noopener'
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        URL.revokeObjectURL(objectUrl)
+        return `${base}prompt/packages/${this.packageName()}`
       },
       async exportPromptPackage () {
-        const folder = this.selectedModel && this.selectedModel.folder
-        if (!folder || this.packDownloading) return
+        if (!this.selectedModel || this.packDownloading) return
         this.packDownloading = true
         try {
-          if (this.usesMarkdownExport) {
-            await this.exportPromptMarkdown(folder)
-          } else {
-            await this.exportPromptZip(folder)
+          const res = await fetch(this.packageUrl())
+          const type = res.headers.get('content-type') || ''
+          if (!res.ok || type.includes('text/html')) {
+            throw new Error(`Could not load ${this.packageName()}. Rebuild the app and check src/Prompt/packages/.`)
           }
+          const blob = await res.blob()
+          const objectUrl = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = objectUrl
+          a.download = this.packageName()
+          a.rel = 'noopener'
+          document.body.appendChild(a)
+          a.click()
+          document.body.removeChild(a)
+          URL.revokeObjectURL(objectUrl)
         } catch (err) {
           console.error(err)
-          window.alert(
-            err && err.message
-              ? err.message
-              : 'Failed to build the prompt package. Rebuild the app and ensure src/Prompt files are present.'
-          )
+          window.alert(err && err.message ? err.message : 'Failed to download the prompt package.')
         } finally {
           this.packDownloading = false
         }
-      },
-      async exportPromptZip (folder) {
-        const zip = new JSZip()
-        const root = this.promptBasePath()
-        for (const name of PROMPT_FILE_NAMES) {
-          const text = await this.fetchText(`${root}/${folder}/${name}`)
-          if (text == null) {
-            throw new Error(`Could not load ${folder}/${name}`)
-          }
-          zip.file(`${folder}/${name}`, text)
-        }
-        for (const name of SUPPORT_DOC_FILE_NAMES) {
-          const text = await this.fetchText(`${root}/${name}`)
-          if (text == null) continue
-          zip.file(name, text)
-        }
-        const guideFile = await this.fetchGuideForZip(root)
-        if (guideFile) {
-          zip.file(guideFile.name, guideFile.text)
-        }
-        const blob = await zip.generateAsync({ type: 'blob' })
-        this.downloadBlob(blob, `${folder}-neptune-prompts.zip`)
-      },
-      async exportPromptMarkdown (folder) {
-        const root = this.promptBasePath()
-        const label = this.selectedModel.label
-        const required = [
-          ['en2lfr_system.txt', 'System instructions — English → LFR (paste into system / custom instructions)'],
-          ['lfr2en_system.txt', 'System instructions — LFR → English (optional)'],
-          ['en2mint_system.txt', 'System instructions — English → MINT (optional; use in a separate chat)'],
-          ['README.txt', 'Provider setup note'],
-          ['en2lfr_user_template.txt', 'Optional example only — English → LFR (do not edit to use the package)'],
-          ['lfr2en_user_template.txt', 'Optional example only — LFR → English (do not edit to use the package)'],
-          ['en2mint_user_template.txt', 'Optional example only — English → MINT (do not edit to use the package)'],
-        ]
-        const optional = [
-          ['LFR_SYNTAX_MANUAL.txt', 'LFR syntax manual'],
-          ['MINT_SYNTAX_MANUAL.txt', 'MINT syntax manual'],
-          ['DEVELOPER_ENTRY_POINTS.txt', 'Developer entry points'],
-          ['START_HERE.md', 'Start here'],
-          ['USER_GUIDE.md', 'User guide'],
-        ]
-
-        const parts = []
-        parts.push(`# Neptune Prompt Package — ${label}`)
-        parts.push('')
-        parts.push(`> **Why Markdown?** ${label} chat does not accept \`.zip\` uploads.`)
-        parts.push('> This single \`.md\` file is the full prompt package for this provider.')
-        parts.push('')
-        parts.push('## How to use')
-        parts.push('')
-        parts.push('1. Upload this Markdown file to your chat (if the product accepts `.md`), **or** open it and copy sections.')
-        parts.push('2. Paste the **English → LFR** system section into system / custom / project instructions.')
-        parts.push('3. In chat, write your design requirement in plain English — do not edit template placeholders.')
-        parts.push('4. Copy the returned ` ```lfr ` block into Neptune Editor and Compile.')
-        parts.push('')
-        parts.push('Source folder in this repo: `' + folder + '/`.')
-        parts.push('')
-
-        for (const [name, title] of required) {
-          const text = await this.fetchText(`${root}/${folder}/${name}`)
-          if (text == null) {
-            throw new Error(`Could not load ${folder}/${name}`)
-          }
-          parts.push(`## ${title}`)
-          parts.push('')
-          parts.push(`<!-- source: ${folder}/${name} -->`)
-          parts.push('')
-          parts.push('```text')
-          parts.push(text.replace(/\r\n/g, '\n').replace(/\s+$/, ''))
-          parts.push('```')
-          parts.push('')
-        }
-
-        const sharedNames = new Set([
-          'LFR_SYNTAX_MANUAL.txt',
-          'MINT_SYNTAX_MANUAL.txt',
-          'DEVELOPER_ENTRY_POINTS.txt',
-          'START_HERE.md',
-          'USER_GUIDE.md',
-        ])
-        for (const [name, title] of optional) {
-          const url = sharedNames.has(name) ? `${root}/${name}` : `${root}/${folder}/${name}`
-          const text = await this.fetchText(url)
-          if (text == null) continue
-          parts.push(`## ${title}`)
-          parts.push('')
-          parts.push(`<!-- source: ${name} -->`)
-          parts.push('')
-          parts.push('```text')
-          parts.push(text.replace(/\r\n/g, '\n').replace(/\s+$/, ''))
-          parts.push('```')
-          parts.push('')
-        }
-
-        const markdown = parts.join('\n')
-        const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-        this.downloadBlob(blob, `${folder}-neptune-prompts.md`)
       },
       openExternalAgent () {
         const url = this.selectedModel && this.selectedModel.agentUrl

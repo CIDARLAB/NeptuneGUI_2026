@@ -38,7 +38,7 @@ In Neptune GUI, for each provider:
 
 1. Select the target provider.
 2. Paste the API key.
-3. If the UI allows custom base URL/model, use the values suggested in `src/Prompt/<provider>/manifest.json`.
+3. If the UI allows custom base URL/model, use the provider's current API base URL and model name from its documentation.
 4. Run connection test (or check the first request response).
 
 Common errors:
@@ -53,7 +53,7 @@ Common errors:
 
 ### Local automated pre-check (no API keys)
 
-Prompt-pack files live under `Neptune_2026/Prompt/` and `NeptuneGUI_2026/src/Prompt/`. Confirm the pack still has `manifest.json`, `en2lfr_*`, `lfr2en_*`, and the syntax manuals before calling a provider.
+Prompt-pack files live under `Neptune_2026/Prompt/` and `NeptuneGUI_2026/src/Prompt/`. Confirm `Prompt/packages/Neptune_prompt_<provider>.zip` exists and contains `en2lfr.txt`, `en2mint.txt` and `lfr2en.txt` (rebuild with `python Prompt/build_packages.py` in Neptune_2026) before calling a provider.
 
 Run two minimum tests per provider: `en2lfr` + `lfr2en`.
 
