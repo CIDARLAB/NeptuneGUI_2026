@@ -70,6 +70,7 @@ Upload-and-use workflow (all providers):
 1. Edit one provider first (usually `openai/en2lfr_system.txt`) as reference.
 2. Propagate invariant rule updates to the other four providers.
 3. Keep provider-specific notes intact.
+   Then rebuild the single-file packs: `python Prompt/build_single_file.py`. Prompt files live only here (and the GUI mirror), never in Microfluidics-Benchmarks.
 4. **In the same edit pass**, keep these two locations aligned (source of truth: `Neptune_2026/Prompt/`):
    - `Neptune_2026/Prompt/`
    - `NeptuneGUI_2026/src/Prompt/`
@@ -95,6 +96,8 @@ Upload-and-use workflow (all providers):
 - `Prompt/<provider>/en2lfr_user_template.txt`: optional example user message (not a form).
 - `Prompt/<provider>/en2mint_system.txt`: English spec -> MINT generation rules.
 - `Prompt/<provider>/en2mint_user_template.txt`: optional example user message (not a form).
+- `Prompt/<provider>/en2lfr_single_file.txt`, `en2mint_single_file.txt`: generated single-file packs (system prompt + syntax manual) for chat UIs without zip upload and for the LLM_Assistance_Test runs. Re-run `python Prompt/build_single_file.py` after editing any `*_system.txt` or `*_SYNTAX_MANUAL.txt`; do not edit them by hand.
+- `Prompt/build_single_file.py`: builds the single-file packs.
 - `Prompt/<provider>/lfr2en_system.txt`: LFR -> English explanation rules.
 - `Prompt/<provider>/lfr2en_user_template.txt`: optional example (paste LFR in chat).
 - `Prompt/<provider>/README.txt`: short provider setup note for GUI exports.
